@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    fmt::Write,
     fs,
     path::{Path, PathBuf},
 };
@@ -781,9 +782,11 @@ fn load_applied_migrations(
 }
 
 fn sha256_hex(contents: &[u8]) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(contents);
-    format!("{:x}", hasher.finalize())
+    let mut hex = String::with_capacity(64);
+    for byte in Sha256::digest(contents) {
+        write!(&mut hex, "{byte:02x}").expect("writing to a String cannot fail");
+    }
+    hex
 }
 
 fn parse_dirty_reasons_json(serialized: &str) -> Vec<String> {
@@ -862,7 +865,15 @@ mod tests {
     use rusqlite::Connection;
     use tempfile::TempDir;
 
-    use super::{run_migrations_from_dir, Storage};
+    use super::{run_migrations_from_dir, sha256_hex, Storage};
+
+    #[test]
+    fn migration_hash_preserves_lowercase_zero_padded_hex() {
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
 
     #[test]
     fn migration_runner_applies_and_is_idempotent() {
